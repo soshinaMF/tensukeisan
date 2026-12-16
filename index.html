@@ -24,8 +24,8 @@ td:first-child,th:first-child{text-align:left}.t{font-weight:700;font-size:17px}
 .ev{display:flex;justify-content:space-between;align-items:center;padding:4px 0;font-size:14px}
 .ev button{flex:none;padding:2px 10px}
 </style></head><body>
-<div class="r" style="margin-bottom:4px"><h1 style="flex:1;margin:4px 0">三麻ポイント計算（4人3打ち）</h1><button id="rb" onclick="reset()" style="flex:none">リセット</button></div>
-<div class="c"><h2>終了点</h2><div id="pl"></div>
+<div class="r" style="margin-bottom:4px"><h1 style="flex:1;margin:4px 0">三麻ポイント計算</h1><button id="rb" onclick="reset()" style="flex:none">リセット</button></div>
+<div class="c"><h2>終了点</h2><div class="r"><select id="md" onchange="setMode(+this.value)"><option value="4">4人3打ち</option><option value="3">3人打ち</option></select></div><div id="pl"></div>
 <div class="r"><label>持ち点</label><input id="st" type="number" value="35000" step="1000" inputmode="numeric"><label>返し</label><input id="rt" type="number" value="40000" step="1000" inputmode="numeric"></div>
 <label class="m"><input id="ok" type="checkbox" checked style="min-width:auto"> オカ(返し−持ち)×人数をトップへ</label>
 <div id="chk" class="w"></div></div>
@@ -40,43 +40,44 @@ td:first-child,th:first-child{text-align:left}.t{font-weight:700;font-size:17px}
 <script>
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const P=[{n:'A',s:35000},{n:'B',s:35000},{n:'C',s:35000},{n:'D',s:35000}],bust={};let ev=[];
+const P=[{n:'A',s:35000},{n:'B',s:35000},{n:'C',s:35000},{n:'D',s:35000}],bust={};let ev=[],N=4;
 const K={ichi:'一発',ura:'裏ドラ',ton:'トントンブー/ダブル飛ばし',man:'役満',kazoe:'数え役満',nagashi:'流し役満',free:'チップ'};
 const ch=(k,m,n)=>k=='ichi'?1:k=='ton'?3:k=='nagashi'?0:k=='man'?(m=='all'?10:20):k=='kazoe'?(m=='all'?5:10):n;
 const bp=()=>0;
 const f=x=>{x=Math.round(x*10)/10;return(x>0?'+':'')+x};
 const cl=x=>x>0?'pos':x<0?'neg':'';
 const SG=P.map(()=>1);
-$('pl').innerHTML=P.map((p,i)=>`<div class="r"><input value="${p.n}" oninput="P[${i}].n=this.value;all()" style="flex:1.2"><button id="sg${i}" onclick="sg(${i})" style="flex:none;width:44px">＋</button><input id="sc${i}" type="number" value="${p.s}" min="0" step="100" inputmode="numeric" oninput="setS(${i})" style="flex:2"></div>`).join('');
+$('pl').innerHTML=P.map((p,i)=>`<div class="r" id="pr${i}"><input value="${p.n}" oninput="P[${i}].n=this.value;all()" style="flex:1.2"><button id="sg${i}" onclick="sg(${i})" style="flex:none;width:44px">＋</button><input id="sc${i}" type="number" value="${p.s}" min="0" step="100" inputmode="numeric" oninput="setS(${i})" style="flex:2"></div>`).join('');
 function setS(i){P[i].s=SG[i]*Math.abs(+$('sc'+i).value||0);all()}
 function sg(i){SG[i]*=-1;const b=$('sg'+i);b.textContent=SG[i]<0?'−':'＋';b.style.color=SG[i]<0?'var(--bad)':'';setS(i)}
 ['st','rt','ok'].forEach(i=>$(i).oninput=all);
-function opts(ex,sel,pre=''){return P.map((p,i)=>i==ex?'':`<option value="${i}"${i==sel?' selected':''}>${pre}${esc(p.n)}</option>`).join('')}
+function opts(ex,sel,pre=''){return P.slice(0,N).map((p,i)=>i==ex?'':`<option value="${i}"${i==sel?' selected':''}>${pre}${esc(p.n)}</option>`).join('')}
 function selP(){const w=+$('w').value;$('p').innerHTML=opts(w,+$('p').value,'相手:');$('r').innerHTML=opts(w,+$('r').value,'休み:')}
-function onK(){const k=$('k').value;const fx=k=='ton'||k=='nagashi';if(fx)$('m').value='all';$('m').disabled=fx;$('p').hidden=$('m').value!='ron';$('r').hidden=$('m').value=='ron';
+function onK(){const k=$('k').value;const fx=k=='ton'||k=='nagashi';if(fx)$('m').value='all';$('m').disabled=fx;$('p').hidden=$('m').value!='ron';$('r').hidden=$('m').value=='ron'||N==3;
  const free=['ura','free'].includes(k);$('nr').hidden=!free;$('ar').hidden=free}
 function add(){const k=$('k').value,m=$('m').value;ev.push({k,w:+$('w').value,m,p:+$('p').value,r:+$('r').value,n:Math.max(1,+$('n').value||1)});all()}
 function renderEv(){const w=$('w').value||0;$('w').innerHTML=opts(-1,w);$('w').value=w;selP();
- $('ev').innerHTML=ev.map((e,i)=>{const c=ch(e.k,e.m,e.n);return`<div class="ev"><span>${esc(P[e.w].n)} ${K[e.k]} ${e.m=='all'?c+'枚オール(休み:'+esc(P[e.r].n)+(e.k=='man'?'含む':'は除く')+')':esc(P[e.p].n)+'から'+c+'枚'} ＝${c*5}pt${e.m=='all'?'ずつ':''}</span><button onclick="ev.splice(${i},1);all()">×</button></div>`}).join('')||'<div class="m">チップなし</div>'}
-function renderBust(sig){const s=P.map(p=>p.s);const b=s.map((x,i)=>x<0?i:-1).filter(i=>i>=0);$('bc').hidden=!b.length;
+ $('ev').innerHTML=ev.map((e,i)=>{const c=ch(e.k,e.m,e.n);return`<div class="ev"><span>${esc(P[e.w].n)} ${K[e.k]} ${e.m=='all'?c+'枚オール'+(N==4?'(休み:'+esc(P[e.r].n)+(e.k=='man'?'含む':'は除く')+')':''):esc(P[e.p].n)+'から'+c+'枚'} ＝${c*5}pt${e.m=='all'?'ずつ':''}</span><button onclick="ev.splice(${i},1);all()">×</button></div>`}).join('')||'<div class="m">チップなし</div>'}
+function renderBust(sig){const s=P.slice(0,N).map(p=>p.s);const b=s.map((x,i)=>x<0?i:-1).filter(i=>i>=0);$('bc').hidden=!b.length;
  $('bu').innerHTML=b.map(i=>`<div class="r"><span>${esc(P[i].n)} →</span><select id="bs${i}" onchange="bust[${i}]=this.value;all(1)" oninput="bust[${i}]=this.value;all(1)"><option value="">飛ばした人</option>${opts(i,bust[i])}</select></div>`).join('')}
-function calc(){const st=+$('st').value||0,rt=+$('rt').value||0,s=P.map(p=>p.s);
+function calc(){const st=+$('st').value||0,rt=+$('rt').value||0,s=P.slice(0,N).map(p=>p.s);
  let top=0;s.forEach((x,i)=>{if(x>s[top])top=i});
- const base=s.map(x=>(x-rt)/1000);if($('ok').checked)base[top]+=(rt-st)*P.length/1000;
+ const base=s.map(x=>(x-rt)/1000);if($('ok').checked)base[top]+=(rt-st)*N/1000;
  const wa=s.map(x=>x<rt?-10:0),col=-wa.reduce((a,b)=>a+b,0);wa[top]+=col;
- const bu=P.map(()=>0);let miss=false;s.forEach((x,i)=>{if(x<0){bu[i]-=10;const el=$('bs'+i),j=el?el.value:bust[i];if(j!==''&&j!==undefined&&+j!=i)bu[+j]+=10;else miss=true}});
- const cp=P.map(()=>0);ev.forEach(e=>{const cc=ch(e.k,e.m,e.n)*5,b=bp(e.k,e.m);if(e.m=='all'){P.forEach((_,j)=>{if(j==e.w)return;const rs=j==e.r,x=(rs&&e.k!='man'?0:cc)+(rs?0:b);cp[j]-=x;cp[e.w]+=x})}else{cp[e.p]-=cc+b;cp[e.w]+=cc+b}});
+ const bu=s.map(()=>0);let miss=false;s.forEach((x,i)=>{if(x<0){bu[i]-=10;const el=$('bs'+i),j=el?el.value:bust[i];if(j!==''&&j!==undefined&&+j!=i)bu[+j]+=10;else miss=true}});
+ const cp=s.map(()=>0);ev.forEach(e=>{const cc=ch(e.k,e.m,e.n)*5,b=bp(e.k,e.m);if(e.m=='all'){s.forEach((_,j)=>{if(j==e.w)return;const rs=N==4&&j==e.r,x=(rs&&e.k!='man'?0:cc)+(rs?0:b);cp[j]-=x;cp[e.w]+=x})}else{cp[e.p]-=cc+b;cp[e.w]+=cc+b}});
  const tot=s.map((_,i)=>base[i]+wa[i]+bu[i]+cp[i]);
- const diff=s.reduce((a,b)=>a+b,0)-st*P.length;
- $('chk').textContent=(diff?`合計が${(st*P.length).toLocaleString()}点と${diff>0?'+':''}${diff}点ずれています。`:'')+(miss?' 飛ばした人が未選択です。':'');
+ const diff=s.reduce((a,b)=>a+b,0)-st*N;
+ $('chk').textContent=(diff?`合計が${(st*N).toLocaleString()}点と${diff>0?'+':''}${diff}点ずれています。`:'')+(miss?' 飛ばした人が未選択です。':'');
  const o=s.map((_,i)=>i).sort((a,b)=>tot[b]-tot[a]||a-b);
  $('rs').innerHTML='<tr><th>名前</th><th>素点</th><th>割れ</th><th>飛び</th><th>チップ他</th><th>合計</th></tr>'+o.map((i,r)=>`<tr><td>${r+1}位 ${esc(P[i].n)}<div class="m">${s[i].toLocaleString()}点</div></td><td>${f(base[i])}</td><td>${f(wa[i])}</td><td>${f(bu[i])}</td><td>${f(cp[i])}</td><td class="t ${cl(tot[i])}">${f(tot[i])}</td></tr>`).join('')+(miss?'<tr><td colspan="6" class="w">飛ばした人が未選択です（飛びの+10が入っていません）</td></tr>':'')}
 function all(k){if(!k)renderBust();renderEv();calc()}
+function setMode(n){N=n;$('md').value=n;ev=[];for(const k in bust)delete bust[k];for(let i=0;i<P.length;i++)$('pr'+i).hidden=i>=N;$('w').value='0';onK();all()}
 let rtm=0;
 function reset(){const b=$('rb');if(!rtm){b.textContent='もう一度タップでリセット';rtm=setTimeout(()=>{rtm=0;b.textContent='リセット'},3000);return}
 clearTimeout(rtm);rtm=0;b.textContent='リセット';
 P.forEach((p,i)=>{p.s=35000;SG[i]=1;$('sc'+i).value=35000;const g=$('sg'+i);g.textContent='＋';g.style.color=''});
 for(const k in bust)delete bust[k];ev=[];
-$('st').value=35000;$('rt').value=40000;$('ok').checked=true;$('k').value='ichi';$('m').value='all';$('n').value=1;$('w').value='0';onK();all()}
+$('st').value=35000;$('rt').value=40000;$('ok').checked=true;$('k').value='ichi';$('m').value='all';$('n').value=1;setMode(4)}
 onK();all();
 </script></body></html>
